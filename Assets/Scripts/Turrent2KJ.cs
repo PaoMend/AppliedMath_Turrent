@@ -2,64 +2,79 @@ using UnityEngine;
 
 public class Turrent2KJ : MonoBehaviour
 {
-    [SerializeField] private Transform player;
     [SerializeField] private float range = 15f;
     [SerializeField] private float sightTolerance = 0.98f;
     [SerializeField] private LineRenderer lineRenderer;
     [SerializeField] private GameObject bulletPrefab;
     [SerializeField] private Transform firePoint;
-
+    [SerializeField] private float fireRate = 1f;
     private float fireTimer;
-    private bool playerWasInSight;
 
     void Update()
     {
-        if (player == null) return;
-
         DrawSightLine();
 
-        bool inSights = IsPlayerInSight();
+        fireTimer += Time.deltaTime;
 
-        if (inSights && !playerWasInSight)
+        BezierEnemyMovement target = FindEnemy();
+
+        if (target != null && fireTimer >= fireRate)
         {
-            Shoot();
+            Shoot(target.transform);
+            fireTimer = 0f;
+        }
+    }
+
+    BezierEnemyMovement FindEnemy()
+    {
+        BezierEnemyMovement[] enemies = FindObjectsByType<BezierEnemyMovement>(FindObjectsSortMode.None);
+
+        BezierEnemyMovement closestEnemy = null;
+        float closestDistance = range;
+
+        foreach (BezierEnemyMovement enemy in enemies)
+        {
+            Vector3 direction3D = enemy.transform.position - transform.position;
+            direction3D.y = 0f;
+
+            float distance = direction3D.magnitude;
+
+            if (distance > range)
+                continue;
+
+            direction3D.Normalize();
+
+            Vector3 forward3D = transform.forward;
+            forward3D.y = 0f;
+            forward3D.Normalize();
+
+            Vector2 forward = new Vector2(forward3D.x, forward3D.z);
+            Vector2 toEnemy = new Vector2(direction3D.x, direction3D.z);
+
+            float dot = Vector2.Dot(forward, toEnemy);
+
+            if (dot >= sightTolerance && distance < closestDistance)
+            {
+                closestDistance = distance;
+                closestEnemy = enemy;
+            }
         }
 
-        playerWasInSight = inSights;
+        return closestEnemy;
     }
 
-    bool IsPlayerInSight()
+    void Shoot(Transform target)
     {
-        Vector3 direction3D = player.position - transform.position;
-
-        if (direction3D.magnitude > range)
-            return false;
-
-        direction3D.Normalize();
-
-        Vector3 forward3D = transform.forward;
-        forward3D.y = 0f;
-        forward3D.Normalize();
-
-        Vector2 forward = new Vector2(forward3D.x,forward3D.z);
-        Vector2 toPlayer = new Vector2(direction3D.x,direction3D.z);
-
-        float dot = Vector2.Dot(forward,toPlayer);
-
-        return dot >= sightTolerance;
-    }
-
-    void Shoot()
-    {
-        if (bulletPrefab == null || firePoint == null)
+        if (bulletPrefab == null || firePoint == null || target == null)
             return;
 
-        GameObject bullet = Instantiate(bulletPrefab,firePoint.position,firePoint.rotation);
-        Bullet bulletScript =bullet.GetComponent<Bullet>();
+        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
+
+        Bullet bulletScript = bullet.GetComponent<Bullet>();
 
         if (bulletScript != null)
         {
-            bulletScript.SetTarget(player);
+            bulletScript.SetTarget(target);
         }
     }
 

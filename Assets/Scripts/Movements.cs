@@ -1,22 +1,37 @@
 using UnityEngine;
 
-public class Movements : MonoBehaviour
+public class BezierEnemyMovement : MonoBehaviour
 {
-    [SerializeField] private float speed = 10f;
+    public BezierPath path;
+    public float speed = 0.2f;
+    private float t = 0f;
 
     void Update()
     {
+        t += speed * Time.deltaTime;
 
-        float horizontal = Input.GetAxisRaw("Horizontal");
-        float vertical = Input.GetAxisRaw("Vertical");
-
-        Vector3 movement = new Vector3(horizontal, 0f, vertical);
-
-        if (movement.magnitude > 1f)
+        if (t >= 1f)
         {
-            movement.Normalize();
+            t = 1f;
         }
 
-        transform.position += movement * speed * Time.deltaTime;
+        transform.position = path.GetPoint(t);
+
+        if (t >= 1f)
+        {
+            ReachTarget();
+        }
+
+    }
+
+    void ReachTarget()
+    {
+        PlayerHP health = path.targetPoint.GetComponentInParent<PlayerHP>();
+
+        if (health != null)
+        {
+            health.TakeDamage(10);
+        }
+        Destroy(gameObject);
     }
 }

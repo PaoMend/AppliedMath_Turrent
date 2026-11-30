@@ -2,7 +2,6 @@ using UnityEngine;
 
 public class Turrent1Noot : MonoBehaviour
 {
-    [SerializeField] private Transform player;
     [SerializeField] private float range = 8f;
     [SerializeField] private float coneAngle = 45f;
     [SerializeField] private LineRenderer lineRenderer;
@@ -10,27 +9,22 @@ public class Turrent1Noot : MonoBehaviour
     [SerializeField] private GameObject bulletPrefab;
     [SerializeField] private Transform firePoint;
     [SerializeField] private float fireRate = 1f;
-    private float fireTimer;
 
-    void Start()
-    {
-        DrawCone();
-    }
+    private float fireTimer;
 
     void Update()
     {
-        if (player == null)
-            return;
-
         DrawCone();
 
-        if (IsInCone(transform, player, range, coneAngle))
+        BezierEnemyMovement target = FindEnemy();
+
+        if (target != null)
         {
             fireTimer += Time.deltaTime;
 
             if (fireTimer >= fireRate)
             {
-                Shoot();
+                Shoot(target.transform);
                 fireTimer = 0f;
             }
         }
@@ -40,23 +34,52 @@ public class Turrent1Noot : MonoBehaviour
         }
     }
 
+    BezierEnemyMovement FindEnemy()
+    {
+        BezierEnemyMovement[] enemies = FindObjectsByType<BezierEnemyMovement>(FindObjectsSortMode.None);
+
+        BezierEnemyMovement closestEnemy = null;
+        float closestDistance = range;
+
+        foreach (BezierEnemyMovement enemy in enemies)
+        {
+            if (!IsInCone(transform, enemy.transform, range, coneAngle))
+                continue;
+
+            Vector3 direction =
+                enemy.transform.position - transform.position;
+
+            direction.y = 0f;
+
+            float distance = direction.magnitude;
+
+            if (distance < closestDistance)
+            {
+                closestDistance = distance;
+                closestEnemy = enemy;
+            }
+        }
+
+        return closestEnemy;
+    }
+
     bool IsInCone(
         Transform turret,
-        Transform player,
+        Transform enemy,
         float range,
         float coneAngle)
     {
-
-        Vector3 flatDirection = player.position - turret.position;
+        Vector3 flatDirection = enemy.position - turret.position;
         flatDirection.y = 0f;
-        Vector2 dir = new Vector2(flatDirection.x,flatDirection.z);
 
-        if (dir.magnitude > range)
+        if (flatDirection.magnitude > range)
             return false;
 
-        float pAngle = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+        float pAngle = Mathf.Atan2(flatDirection.x, flatDirection.z) * Mathf.Rad2Deg;
+
         float tAngle = turret.eulerAngles.y;
-        float delta = Mathf.Abs(Mathf.DeltaAngle(tAngle,pAngle));
+
+        float delta = Mathf.Abs(Mathf.DeltaAngle(tAngle, pAngle));
 
         return delta <= coneAngle / 2f;
     }
@@ -81,21 +104,24 @@ public class Turrent1Noot : MonoBehaviour
 
             Vector3 point = origin + direction * range;
 
-            lineRenderer.SetPosition(i + 1,point);
+            lineRenderer.SetPosition(i + 1, point);
         }
 
-        lineRenderer.SetPosition(conePoints + 1,origin);
+        lineRenderer.SetPosition(conePoints + 1, origin);
     }
 
-    void Shoot()
+    void Shoot(Transform target)
     {
-        GameObject bullet = Instantiate(bulletPrefab,firePoint.position,Quaternion.identity);
+        if (bulletPrefab == null || firePoint == null || target == null)
+            return;
+
+        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, Quaternion.identity);
 
         Bullet bulletScript = bullet.GetComponent<Bullet>();
 
         if (bulletScript != null)
         {
-            bulletScript.SetTarget(player);
+            bulletScript.SetTarget(target);
         }
     }
 }
